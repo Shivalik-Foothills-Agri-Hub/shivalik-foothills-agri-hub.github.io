@@ -27,6 +27,10 @@
     .btn-outline:hover { background: #e8f5e9; }
     .stats { font-size: 0.85rem; color: #444; background: #f1f8e9; padding: 10px; border-radius: 4px; }
     #map { flex: 1; height: 100%; }
+    .legend { background: rgba(255,255,255,0.95); padding: 10px 12px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.2); font-size: 0.8rem; line-height: 1.6; color: #333; }
+    .legend h4 { margin-bottom: 6px; font-size: 0.82rem; color: #1b5e20; text-transform: uppercase; }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1.5px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,0.4); }
     @media (max-width: 768px) { body { flex-direction: column; } #sidebar { width: 100%; height: 42vh; } #map { height: 58vh; } }
   </style>
 </head>
@@ -36,8 +40,8 @@
       <h1 id="ui-title">Shivalik Foothills GIS</h1>
       <p id="ui-subtitle">Jagdish Organics &amp; Food Products</p>
       <div class="lang-bar">
-        <button class="lang-btn active" onclick="setLang('en')">English</button>
-        <button class="lang-btn" onclick="setLang('hi')">हिन्दी</button>
+        <button class="lang-btn active" onclick="setLang('en', this)">English</button>
+        <button class="lang-btn" onclick="setLang('hi', this)">हिन्दी</button>
       </div>
     </div>
 
@@ -68,7 +72,7 @@
     </div>
 
     <div class="panel">
-      <div class="stats" id="statsBox">Loading 15,416+ farmer records...</div>
+      <div class="stats" id="statsBox">Loading certified farmer records...</div>
     </div>
   </div>
 
@@ -90,7 +94,11 @@
         radiusBtnActive: "Click Anywhere on Map...",
         clearBtn: "Clear Radius",
         showing: "Showing",
-        farms: "certified farms"
+        farms: "certified farms",
+        legTitle: "Location Accuracy",
+        legGps: "GPS Verified (Exact)",
+        legApprox: "Approximate (Village / PIN Centroid)",
+        legOutlier: "Approximate (Outlier Corrected)"
       },
       hi: {
         title: "शिवालिक फुटहिल्स जीआईएस",
@@ -103,7 +111,11 @@
         radiusBtnActive: "मानचित्र पर कहीं भी क्लिक करें...",
         clearBtn: "दायरा हटाएं",
         showing: "दिखाया जा रहा है",
-        farms: "प्रमाणित खेत"
+        farms: "प्रमाणित खेत",
+        legTitle: "स्थान सटीकता",
+        legGps: "जीपीएस सत्यापित (सटीक)",
+        legApprox: "अनुमानित (गांव / पिन कोड केंद्र)",
+        legOutlier: "अनुमानित (त्रुटि सुधारित)"
       }
     };
 
@@ -121,10 +133,41 @@
     const markers = L.markerClusterGroup({ chunkedLoading: true });
     map.addLayer(markers);
 
-    function setLang(lang) {
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function() {
+      const div = L.DomUtil.create('div', 'legend');
+      div.id = 'map-legend';
+      return div;
+    };
+    legend.addTo(map);
+
+    function renderLegend() {
+      const t = i18n[currentLang];
+      const div = document.getElementById('map-legend');
+      if (!div) return;
+      div.innerHTML = `
+        <h4>${t.legTitle}</h4>
+        <div class="legend-item"><span class="dot" style="background:#2e7d32;"></span> ${t.legGps}</div>
+        <div class="legend-item"><span class="dot" style="background:#f57c00;"></span> ${t.legApprox}</div>
+        <div class="legend-item"><span class="dot" style="background:#d32f2f;"></span> ${t.legOutlier}</div>
+      `;
+    }
+    renderLegend();
+
+    function getMarkerStyle(acc) {
+      if (acc === 'gps_verified') {
+        return { color: '#1b5e20', fillColor: '#2e7d32', remark: 'GPS Verified' };
+      } else if (acc === 'gg_centroid_outlier_fix') {
+        return { color: '#b71c1c', fillColor: '#d32f2f', remark: 'Approximate (Outlier corrected to Grower Group median)' };
+      } else {
+        return { color: '#e65100', fillColor: '#f57c00', remark: 'Approximate (' + (acc || 'Centroid').replace('_', ' ') + ' - may not reflect exact farm plot)' };
+      }
+    }
+
+    function setLang(lang, btn) {
       currentLang = lang;
       document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-      event.target.classList.add('active');
+      if (btn) btn.classList.add('active');
       const t = i18n[lang];
       document.getElementById('ui-title').innerText = t.title;
       document.getElementById('ui-subtitle').innerText = t.subtitle;
@@ -134,6 +177,7 @@
       document.getElementById('ui-radius-lbl').innerText = t.radiusLbl;
       document.getElementById('ui-radius-btn').innerText = radiusMode ? t.radiusBtnActive : t.radiusBtn;
       document.getElementById('ui-clear-btn').innerText = t.clearBtn;
+      renderLegend();
       updateStats(markers.getLayers().length);
     }
 
@@ -192,7 +236,14 @@
         if (poly && !turf.booleanPointInPolygon(f, poly)) continue;
 
         const [lon, lat] = f.geometry.coordinates;
-        const m = L.marker([lat, lon]);
+        const st = getMarkerStyle(p.location_accuracy);
+        const m = L.circleMarker([lat, lon], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 1.5,
+          fillColor: st.fillColor,
+          fillOpacity: 0.9
+        });
         m.bindPopup(`
           <div style="font-size:0.85rem; line-height:1.4;">
             <strong>${p.farmer_name}</strong><br/>
@@ -202,7 +253,7 @@
             <b>Area:</b> ${p.area || 'N/A'} Ha<br/>
             <b>Status:</b> ${p.organic_status}<br/>
             <b>Crops:</b> ${p.crops}<br/>
-            <b>Accuracy:</b> ${p.location_accuracy}
+            <b>Location Remark:</b> <span style="color:${st.fillColor}; font-weight:600;">${st.remark}</span>
           </div>
         `);
         toAdd.push(m);
