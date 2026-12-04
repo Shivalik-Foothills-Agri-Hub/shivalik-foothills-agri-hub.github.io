@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shivalik Foothills — Organic Farmers GIS Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { display: flex; height: 100vh; overflow: hidden; background: #f4f6f4; }
+    #sidebar { width: 340px; background: #ffffff; border-right: 1px solid #dce2dc; display: flex; flex-direction: column; z-index: 1000; overflow-y: auto; }
+    .header { background: #1b5e20; color: #fff; padding: 16px; }
+    .header h1 { font-size: 1.1rem; margin-bottom: 4px; }
+    .header p { font-size: 0.8rem; opacity: 0.85; }
+    .lang-bar { display: flex; gap: 6px; margin-top: 10px; }
+    .lang-btn { padding: 4px 10px; border: 1px solid rgba(255,255,255,0.4); background: transparent; color: #fff; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
+    .lang-btn.active { background: #fff; color: #1b5e20; font-weight: 600; }
+    .panel { padding: 14px 16px; border-bottom: 1px solid #eee; }
+    .panel h3 { font-size: 0.85rem; color: #2e7d32; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.4px; }
+    input[type="text"], select { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.88rem; margin-bottom: 8px; }
+    .checkbox-group label { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin-bottom: 6px; cursor: pointer; }
+    .btn { width: 100%; padding: 8px 12px; background: #2e7d32; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.88rem; font-weight: 500; }
+    .btn:hover { background: #1b5e20; }
+    .btn-outline { background: #fff; color: #2e7d32; border: 1px solid #2e7d32; margin-top: 6px; }
+    .btn-outline:hover { background: #e8f5e9; }
+    .stats { font-size: 0.85rem; color: #444; background: #f1f8e9; padding: 10px; border-radius: 4px; }
+    #map { flex: 1; height: 100%; }
+    @media (max-width: 768px) { body { flex-direction: column; } #sidebar { width: 100%; height: 42vh; } #map { height: 58vh; } }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <div class="header">
+      <h1 id="ui-title">Shivalik Foothills GIS</h1>
+      <p id="ui-subtitle">Jagdish Organics &amp; Food Products</p>
+      <div class="lang-bar">
+        <button class="lang-btn active" onclick="setLang('en')">English</button>
+        <button class="lang-btn" onclick="setLang('hi')">हिन्दी</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 id="ui-search-lbl">Search Farmers &amp; Crops</h3>
+      <input type="text" id="searchInput" placeholder="Name, TraceNet ID, Village, Crop..." oninput="applyFilters()" />
+    </div>
+
+    <div class="panel">
+      <h3 id="ui-agency-lbl">Certification Agency</h3>
+      <div class="checkbox-group">
+        <label><input type="checkbox" class="agency-chk" value="ECOCERT India" checked onchange="applyFilters()" /> ECOCERT India</label>
+        <label><input type="checkbox" class="agency-chk" value="SGS India" checked onchange="applyFilters()" /> SGS India</label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 id="ui-radius-lbl">Radius / Circle Search</h3>
+      <select id="radiusSelect">
+        <option value="0">-- Click map to set center --</option>
+        <option value="10">10 km</option>
+        <option value="25">25 km</option>
+        <option value="50">50 km</option>
+        <option value="100">100 km</option>
+      </select>
+      <button class="btn" id="ui-radius-btn" onclick="toggleRadiusMode()">Enable Map Click for Radius</button>
+      <button class="btn btn-outline" id="ui-clear-btn" onclick="clearRadius()">Clear Radius</button>
+    </div>
+
+    <div class="panel">
+      <div class="stats" id="statsBox">Loading 15,416+ farmer records...</div>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+  <script>
+    const i18n = {
+      en: {
+        title: "Shivalik Foothills GIS",
+        subtitle: "Jagdish Organics & Food Products",
+        searchLbl: "Search Farmers & Crops",
+        searchPh: "Name, TraceNet ID, Village, Crop...",
+        agencyLbl: "Certification Agency",
+        radiusLbl: "Radius / Circle Search",
+        radiusBtn: "Enable Map Click for Radius",
+        radiusBtnActive: "Click Anywhere on Map...",
+        clearBtn: "Clear Radius",
+        showing: "Showing",
+        farms: "certified farms"
+      },
+      hi: {
+        title: "शिवालिक फुटहिल्स जीआईएस",
+        subtitle: "जगदीश ऑर्गेनिक्स एंड फूड प्रोडक्ट्स",
+        searchLbl: "किसान और फसल खोजें",
+        searchPh: "नाम, ट्रेसनेट आईडी, गांव, फसल...",
+        agencyLbl: "प्रमाणन एजेंसी",
+        radiusLbl: "दायरा / क्षेत्र खोज",
+        radiusBtn: "दायरा चुनने के लिए मानचित्र पर क्लिक करें",
+        radiusBtnActive: "मानचित्र पर कहीं भी क्लिक करें...",
+        clearBtn: "दायरा हटाएं",
+        showing: "दिखाया जा रहा है",
+        farms: "प्रमाणित खेत"
+      }
+    };
+
+    let currentLang = 'en';
+    let allFeatures = [];
+    let radiusMode = false;
+    let radiusCircle = null;
+    let radiusCenter = null;
+
+    const map = L.map('map').setView([23.5, 78.5], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const markers = L.markerClusterGroup({ chunkedLoading: true });
+    map.addLayer(markers);
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      const t = i18n[lang];
+      document.getElementById('ui-title').innerText = t.title;
+      document.getElementById('ui-subtitle').innerText = t.subtitle;
+      document.getElementById('ui-search-lbl').innerText = t.searchLbl;
+      document.getElementById('searchInput').placeholder = t.searchPh;
+      document.getElementById('ui-agency-lbl').innerText = t.agencyLbl;
+      document.getElementById('ui-radius-lbl').innerText = t.radiusLbl;
+      document.getElementById('ui-radius-btn').innerText = radiusMode ? t.radiusBtnActive : t.radiusBtn;
+      document.getElementById('ui-clear-btn').innerText = t.clearBtn;
+      updateStats(markers.getLayers().length);
+    }
+
+    function updateStats(count) {
+      const t = i18n[currentLang];
+      document.getElementById('statsBox').innerText = `${t.showing} ${count.toLocaleString()} ${t.farms}`;
+    }
+
+    function toggleRadiusMode() {
+      radiusMode = !radiusMode;
+      const t = i18n[currentLang];
+      document.getElementById('ui-radius-btn').innerText = radiusMode ? t.radiusBtnActive : t.radiusBtn;
+    }
+
+    function clearRadius() {
+      radiusMode = false;
+      radiusCenter = null;
+      if (radiusCircle) { map.removeLayer(radiusCircle); radiusCircle = null; }
+      document.getElementById('ui-radius-btn').innerText = i18n[currentLang].radiusBtn;
+      applyFilters();
+    }
+
+    map.on('click', function(e) {
+      if (!radiusMode) return;
+      const km = parseFloat(document.getElementById('radiusSelect').value) || 25;
+      radiusCenter = [e.latlng.lng, e.latlng.lat];
+      if (radiusCircle) map.removeLayer(radiusCircle);
+      radiusCircle = L.circle(e.latlng, { radius: km * 1000, color: '#2e7d32', fillOpacity: 0.12 }).addTo(map);
+      radiusMode = false;
+      document.getElementById('ui-radius-btn').innerText = i18n[currentLang].radiusBtn;
+      applyFilters();
+    });
+
+    function applyFilters() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const activeAgencies = Array.from(document.querySelectorAll('.agency-chk:checked')).map(c => c.value);
+      const km = parseFloat(document.getElementById('radiusSelect').value) || 25;
+
+      let poly = null;
+      if (radiusCenter) {
+        poly = turf.circle(radiusCenter, km, { units: 'kilometers' });
+      }
+
+      markers.clearLayers();
+      const toAdd = [];
+
+      for (const f of allFeatures) {
+        const p = f.properties;
+        if (!activeAgencies.includes(p.agency)) continue;
+
+        if (q) {
+          const hay = `${p.farmer_name} ${p.tracenet_id || ''} ${p.address} ${p.crops} ${p.growing_group}`.toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+
+        if (poly && !turf.booleanPointInPolygon(f, poly)) continue;
+
+        const [lon, lat] = f.geometry.coordinates;
+        const m = L.marker([lat, lon]);
+        m.bindPopup(`
+          <div style="font-size:0.85rem; line-height:1.4;">
+            <strong>${p.farmer_name}</strong><br/>
+            <b>Agency:</b> ${p.agency}<br/>
+            <b>Group:</b> ${p.growing_group}<br/>
+            <b>TraceNet ID:</b> ${p.tracenet_id || 'N/A'}<br/>
+            <b>Area:</b> ${p.area || 'N/A'} Ha<br/>
+            <b>Status:</b> ${p.organic_status}<br/>
+            <b>Crops:</b> ${p.crops}<br/>
+            <b>Accuracy:</b> ${p.location_accuracy}
+          </div>
+        `);
+        toAdd.push(m);
+      }
+
+      markers.addLayers(toAdd);
+      updateStats(toAdd.length);
+    }
+
+    fetch('farmers_master.geojson')
+      .then(res => res.json())
+      .then(data => {
+        allFeatures = data.features;
+        applyFilters();
+      })
+      .catch(err => {
+        document.getElementById('statsBox').innerText = "Error loading farmers_master.geojson";
+      });
+  </script>
+</body>
+</html>
