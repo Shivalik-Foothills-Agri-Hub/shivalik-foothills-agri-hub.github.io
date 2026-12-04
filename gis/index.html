@@ -14,7 +14,7 @@
     .header { background: #1b5e20; color: #fff; padding: 16px; }
     .header h1 { font-size: 1.1rem; margin-bottom: 4px; }
     .header p { font-size: 0.8rem; opacity: 0.85; }
-    .lang-bar { display: flex; gap: 6px; margin-top: 10px; }
+    .lang-bar { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .lang-btn { padding: 4px 10px; border: 1px solid rgba(255,255,255,0.4); background: transparent; color: #fff; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
     .lang-btn.active { background: #fff; color: #1b5e20; font-weight: 600; }
     .panel { padding: 14px 16px; border-bottom: 1px solid #eee; }
@@ -42,6 +42,7 @@
       <div class="lang-bar">
         <button class="lang-btn active" onclick="setLang('en', this)">English</button>
         <button class="lang-btn" onclick="setLang('hi', this)">हिन्दी</button>
+        <button class="lang-btn" onclick="setLang('pa', this)">ਪੰਜਾਬੀ</button>
       </div>
     </div>
 
@@ -51,21 +52,26 @@
     </div>
 
     <div class="panel">
-      <h3 id="ui-agency-lbl">Certification Agency</h3>
+      <h3 id="ui-agency-lbl">Certification Agency / Source</h3>
       <div class="checkbox-group">
         <label><input type="checkbox" class="agency-chk" value="ECOCERT India" checked onchange="applyFilters()" /> ECOCERT India</label>
         <label><input type="checkbox" class="agency-chk" value="SGS India" checked onchange="applyFilters()" /> SGS India</label>
+        <label><input type="checkbox" class="agency-chk" value="Shivalik Hub (Live)" checked onchange="applyFilters()" /> Shivalik Foothills Hub (Live)</label>
       </div>
     </div>
 
     <div class="panel">
       <h3 id="ui-radius-lbl">Radius / Circle Search</h3>
       <select id="radiusSelect">
-        <option value="0">-- Click map to set center --</option>
+        <option value="25" id="ui-rad-default">-- Select Radius (Default 25 km) --</option>
         <option value="10">10 km</option>
         <option value="25">25 km</option>
         <option value="50">50 km</option>
         <option value="100">100 km</option>
+        <option value="250">250 km</option>
+        <option value="500">500 km</option>
+        <option value="1000">1000 km</option>
+        <option value="2000">2000 km</option>
       </select>
       <button class="btn" id="ui-radius-btn" onclick="toggleRadiusMode()">Enable Map Click for Radius</button>
       <button class="btn btn-outline" id="ui-clear-btn" onclick="clearRadius()">Clear Radius</button>
@@ -82,14 +88,17 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
   <script>
+    const HUB_API_ENDPOINT = "https://script.google.com/macros/s/AKfycbxX5pR1pPwDPnUJuCwlDPzlS_0nGLggxlBAig741l-oqzcmX-VdFdQfvgwA6xmsPmTP/exec";
+
     const i18n = {
       en: {
         title: "Shivalik Foothills GIS",
         subtitle: "Jagdish Organics & Food Products",
         searchLbl: "Search Farmers & Crops",
         searchPh: "Name, TraceNet ID, Village, Crop...",
-        agencyLbl: "Certification Agency",
+        agencyLbl: "Certification Agency / Source",
         radiusLbl: "Radius / Circle Search",
+        radDefault: "-- Select Radius (Default 25 km) --",
         radiusBtn: "Enable Map Click for Radius",
         radiusBtnActive: "Click Anywhere on Map...",
         clearBtn: "Clear Radius",
@@ -97,6 +106,7 @@
         farms: "certified farms",
         legTitle: "Location Accuracy",
         legGps: "GPS Verified (Exact)",
+        legHub: "Shivalik Hub (Polygon Verified)",
         legApprox: "Approximate (Village / PIN Centroid)",
         legOutlier: "Approximate (Outlier Corrected)"
       },
@@ -105,8 +115,9 @@
         subtitle: "जगदीश ऑर्गेनिक्स एंड फूड प्रोडक्ट्स",
         searchLbl: "किसान और फसल खोजें",
         searchPh: "नाम, ट्रेसनेट आईडी, गांव, फसल...",
-        agencyLbl: "प्रमाणन एजेंसी",
+        agencyLbl: "प्रमाणन एजेंसी / स्रोत",
         radiusLbl: "दायरा / क्षेत्र खोज",
+        radDefault: "-- दायरा चुनें (डिफ़ॉल्ट 25 किमी) --",
         radiusBtn: "दायरा चुनने के लिए मानचित्र पर क्लिक करें",
         radiusBtnActive: "मानचित्र पर कहीं भी क्लिक करें...",
         clearBtn: "दायरा हटाएं",
@@ -114,8 +125,28 @@
         farms: "प्रमाणित खेत",
         legTitle: "स्थान सटीकता",
         legGps: "जीपीएस सत्यापित (सटीक)",
+        legHub: "शिवालिक हब (सत्यापित क्षेत्र)",
         legApprox: "अनुमानित (गांव / पिन कोड केंद्र)",
         legOutlier: "अनुमानित (त्रुटि सुधारित)"
+      },
+      pa: {
+        title: "ਸ਼ਿਵਾਲਿਕ ਫੁੱਟਹਿਲਜ਼ ਜੀ.ਆਈ.ਐਸ.",
+        subtitle: "ਜਗਦੀਸ਼ ਆਰਗੈਨਿਕਸ ਐਂਡ ਫੂਡ ਪ੍ਰੋਡਕਟਸ",
+        searchLbl: "ਕਿਸਾਨ ਅਤੇ ਫ਼ਸਲ ਖੋਜੋ",
+        searchPh: "ਨਾਮ, ਟ੍ਰੇਸਨੈੱਟ ਆਈ.ਡੀ., ਪਿੰਡ, ਫ਼ਸਲ...",
+        agencyLbl: "ਪ੍ਰਮਾਣਿਕਤਾ ਏਜੰਸੀ / ਸਰੋਤ",
+        radiusLbl: "ਘੇਰਾ / ਰੇਡੀਅਸ ਖੋਜ",
+        radDefault: "-- ਘੇਰਾ ਚੁਣੋ (ਡਿਫਾਲਟ 25 ਕਿ.ਮੀ.) --",
+        radiusBtn: "ਘੇਰਾ ਚੁਣਨ ਲਈ ਨਕਸ਼ੇ 'ਤੇ ਕਲਿੱਕ ਕਰੋ",
+        radiusBtnActive: "ਨਕਸ਼ੇ 'ਤੇ ਕਿਤੇ ਵੀ ਕਲਿੱਕ ਕਰੋ...",
+        clearBtn: "ਘੇਰਾ ਹਟਾਓ",
+        showing: "ਦਿਖਾਇਆ ਜਾ ਰਿਹਾ ਹੈ",
+        farms: "ਪ੍ਰਮਾਣਿਤ ਖੇਤ",
+        legTitle: "ਸਥਾਨ ਦੀ ਸਟੀਕਤਾ",
+        legGps: "ਜੀ.পি.ਐਸ. ਪ੍ਰਮਾਣਿਤ (ਸਟੀਕ)",
+        legHub: "ਸ਼ਿਵਾਲਿਕ ਹੱਬ (ਪ੍ਰਮਾਣਿਤ ਖੇਤ)",
+        legApprox: "ਅੰਦਾਜ਼ਨ (ਪਿੰਡ / ਪਿੰਨ ਕੋਡ ਕੇਂਦਰ)",
+        legOutlier: "ਅੰਦਾਜ਼ਨ (ਗਲਤੀ ਸੁਧਾਰੀ ਗਈ)"
       }
     };
 
@@ -125,10 +156,33 @@
     let radiusCircle = null;
     let radiusCenter = null;
 
-    const map = L.map('map').setView([23.5, 78.5], 5);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Base Maps
+    const streetMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+    });
+
+    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+      maxZoom: 22,
+      attribution: 'Google Hybrid Satellite'
+    });
+
+    const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Esri World Imagery'
+    });
+
+    const map = L.map('map', {
+      center: [23.5, 78.5],
+      zoom: 5,
+      layers: [streetMap]
+    });
+
+    L.control.layers({
+      "🗺️ Street Map": streetMap,
+      "🛰️ High-Res Satellite (Google)": googleHybrid,
+      "🛰️ Satellite (Esri)": esriSat
+    }, null, { position: 'topright' }).addTo(map);
 
     const markers = L.markerClusterGroup({ chunkedLoading: true });
     map.addLayer(markers);
@@ -148,6 +202,7 @@
       div.innerHTML = `
         <h4>${t.legTitle}</h4>
         <div class="legend-item"><span class="dot" style="background:#2e7d32;"></span> ${t.legGps}</div>
+        <div class="legend-item"><span class="dot" style="background:#0284c7;"></span> ${t.legHub}</div>
         <div class="legend-item"><span class="dot" style="background:#f57c00;"></span> ${t.legApprox}</div>
         <div class="legend-item"><span class="dot" style="background:#d32f2f;"></span> ${t.legOutlier}</div>
       `;
@@ -156,11 +211,13 @@
 
     function getMarkerStyle(acc) {
       if (acc === 'gps_verified') {
-        return { color: '#1b5e20', fillColor: '#2e7d32', remark: 'GPS Verified' };
+        return { fillColor: '#2e7d32', remark: 'GPS Verified' };
+      } else if (acc === 'hub_polygon_verified') {
+        return { fillColor: '#0284c7', remark: 'Shivalik Hub (Polygon Verified)' };
       } else if (acc === 'gg_centroid_outlier_fix') {
-        return { color: '#b71c1c', fillColor: '#d32f2f', remark: 'Approximate (Outlier corrected to Grower Group median)' };
+        return { fillColor: '#d32f2f', remark: 'Approximate (Outlier corrected to Grower Group median)' };
       } else {
-        return { color: '#e65100', fillColor: '#f57c00', remark: 'Approximate (' + (acc || 'Centroid').replace('_', ' ') + ' - may not reflect exact farm plot)' };
+        return { fillColor: '#f57c00', remark: 'Approximate (' + (acc || 'Centroid').replace('_', ' ') + ' - may not reflect exact farm plot)' };
       }
     }
 
@@ -175,6 +232,7 @@
       document.getElementById('searchInput').placeholder = t.searchPh;
       document.getElementById('ui-agency-lbl').innerText = t.agencyLbl;
       document.getElementById('ui-radius-lbl').innerText = t.radiusLbl;
+      document.getElementById('ui-rad-default').innerText = t.radDefault;
       document.getElementById('ui-radius-btn').innerText = radiusMode ? t.radiusBtnActive : t.radiusBtn;
       document.getElementById('ui-clear-btn').innerText = t.clearBtn;
       renderLegend();
@@ -250,7 +308,7 @@
             <b>Agency:</b> ${p.agency}<br/>
             <b>Group:</b> ${p.growing_group}<br/>
             <b>TraceNet ID:</b> ${p.tracenet_id || 'N/A'}<br/>
-            <b>Area:</b> ${p.area || 'N/A'} Ha<br/>
+            <b>Area:</b> ${p.area || 'N/A'}<br/>
             <b>Status:</b> ${p.organic_status}<br/>
             <b>Crops:</b> ${p.crops}<br/>
             <b>Location Remark:</b> <span style="color:${st.fillColor}; font-weight:600;">${st.remark}</span>
@@ -263,15 +321,47 @@
       updateStats(toAdd.length);
     }
 
-    fetch('farmers_master.geojson')
-      .then(res => res.json())
-      .then(data => {
-        allFeatures = data.features;
-        applyFilters();
-      })
-      .catch(err => {
-        document.getElementById('statsBox').innerText = "Error loading farmers_master.geojson";
-      });
+    // Load both farmers_master.geojson and live Shivalik Hub API
+    Promise.all([
+      fetch('farmers_master.geojson').then(r => r.json()).catch(() => ({ features: [] })),
+      fetch(HUB_API_ENDPOINT).then(r => r.json()).catch(() => [])
+    ]).then(([geoData, hubRows]) => {
+      if (geoData && Array.isArray(geoData.features)) {
+        allFeatures = geoData.features;
+      }
+
+      if (Array.isArray(hubRows)) {
+        hubRows.forEach(r => {
+          let coords = [];
+          try { coords = JSON.parse(r['Boundary GeoJSON'] || "[]"); } catch(e) {}
+          if (Array.isArray(coords) && coords.length >= 3) {
+            const pts = coords.map(pt => Array.isArray(pt) ? pt : (pt && pt.lat !== undefined ? [parseFloat(pt.lat), parseFloat(pt.lng)] : null)).filter(Boolean);
+            if (pts.length >= 3) {
+              const avgLat = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+              const avgLon = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+              const acresVal = parseFloat(String(r['Parcel Acres'] || r['Total Farmer Acres'] || r['Total Acres'] || "0").replace(/[^0-9.]/g, "")) || 0;
+              allFeatures.push({
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [avgLon, avgLat] },
+                properties: {
+                  agency: "Shivalik Hub (Live)",
+                  growing_group: "Shivalik Foothills Innovative Farmers Hub",
+                  tracenet_id: r['Parcel Identifier'] || "Hub Member",
+                  farmer_name: r['Farmer Name'] || "Registered Member",
+                  address: `${r['Village'] || ''}, ${r['District'] || ''}`,
+                  area: `${acresVal.toFixed(2)} Ac`,
+                  crops: r['Primary Crops'] || "Diverse Agroecological Crops",
+                  organic_status: "Hub Registered",
+                  location_accuracy: "hub_polygon_verified"
+                }
+              });
+            }
+          }
+        });
+      }
+
+      applyFilters();
+    });
   </script>
 </body>
 </html>
