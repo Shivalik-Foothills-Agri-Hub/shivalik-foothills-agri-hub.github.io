@@ -475,7 +475,7 @@
       }
 
       const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const seenHubParcels = new Set();
+      const seenHubCoords = new Set();
 
       if (Array.isArray(hubRows)) {
         hubRows.forEach(r => {
@@ -487,12 +487,14 @@
               const avgLat = pts.reduce((s, p) => s + p[0], 0) / pts.length;
               const avgLon = pts.reduce((s, p) => s + p[1], 0) / pts.length;
               const fName = r['Farmer Name'] || "Registered Member";
-              const parcelId = r['Parcel Identifier'] || "Hub Member";
-              const key = `${normName(fName)}_${normName(parcelId)}`;
+              const parcelId = r['Parcel Identifier'] || "Hub Plot";
+              const coordKey = `${normName(fName)}_${avgLat.toFixed(5)}_${avgLon.toFixed(5)}`;
 
-              if (seenHubParcels.has(key)) return;
-              seenHubParcels.add(key);
+              // Only skip if exact same farmer & exact same coordinates
+              if (seenHubCoords.has(coordKey)) return;
+              seenHubCoords.add(coordKey);
 
+              // Remove matching older pin from farmers_master.geojson if within ~5 km
               const nName = normName(fName);
               allFeatures = allFeatures.filter(f => {
                 const fn = normName(f.properties.farmer_name);
@@ -524,7 +526,3 @@
       }
 
       applyFilters();
-    });
-  </script>
-</body>
-</html>
