@@ -321,7 +321,7 @@
       updateStats(toAdd.length);
     }
 
-    // Load both farmers_master.geojson and live Shivalik Hub API
+    // Load both farmers_master.geojson and live Shivalik Hub API with deduplication
     Promise.all([
       fetch('farmers_master.geojson').then(r => r.json()).catch(() => ({ features: [] })),
       fetch(HUB_API_ENDPOINT).then(r => r.json()).catch(() => [])
@@ -329,6 +329,9 @@
       if (geoData && Array.isArray(geoData.features)) {
         allFeatures = geoData.features;
       }
+
+      const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const seenHubParcels = new Set();
 
       if (Array.isArray(hubRows)) {
         hubRows.forEach(r => {
@@ -339,6 +342,24 @@
             if (pts.length >= 3) {
               const avgLat = pts.reduce((s, p) => s + p[0], 0) / pts.length;
               const avgLon = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+              const fName = r['Farmer Name'] || "Registered Member";
+              const parcelId = r['Parcel Identifier'] || "Hub Member";
+              const key = `${normName(fName)}_${normName(parcelId)}`;
+
+              // Skip exact duplicate parcel rows in Hub sheet
+              if (seenHubParcels.has(key)) return;
+              seenHubParcels.add(key);
+
+              // Remove matching older pin from farmers_master.geojson if within ~5 km
+              const nName = normName(fName);
+              allFeatures = allFeatures.filter(f => {
+                const fn = normName(f.properties.farmer_name);
+                if (fn !== nName) return true;
+                const [fLon, fLat] = f.geometry.coordinates;
+                const isNearby = Math.abs(fLat - avgLat) < 0.05 && Math.abs(fLon - avgLon) < 0.05;
+                return !isNearby;
+              });
+
               const acresVal = parseFloat(String(r['Parcel Acres'] || r['Total Farmer Acres'] || r['Total Acres'] || "0").replace(/[^0-9.]/g, "")) || 0;
               allFeatures.push({
                 type: "Feature",
@@ -346,8 +367,8 @@
                 properties: {
                   agency: "Shivalik Hub (Live)",
                   growing_group: "Shivalik Foothills Innovative Farmers Hub",
-                  tracenet_id: r['Parcel Identifier'] || "Hub Member",
-                  farmer_name: r['Farmer Name'] || "Registered Member",
+                  tracenet_id: parcelId,
+                  farmer_name: fName,
                   address: `${r['Village'] || ''}, ${r['District'] || ''}`,
                   area: `${acresVal.toFixed(2)} Ac`,
                   crops: r['Primary Crops'] || "Diverse Agroecological Crops",
