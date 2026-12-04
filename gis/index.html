@@ -63,6 +63,7 @@
       <h3 id="ui-agency-lbl">Certification Agency / Source</h3>
       <div class="checkbox-group">
         <label><input type="checkbox" class="agency-chk" value="ECOCERT India" checked onchange="applyFilters()" /> ECOCERT India</label>
+        <label><input type="checkbox" class="agency-chk" value="Krushi Certification" checked onchange="applyFilters()" /> Krushi Certification</label>
         <label><input type="checkbox" class="agency-chk" value="SGS India" checked onchange="applyFilters()" /> SGS India</label>
         <label><input type="checkbox" class="agency-chk" value="Shivalik Hub (Live)" checked onchange="applyFilters()" /> Shivalik Foothills Hub (Live)</label>
       </div>
@@ -118,6 +119,11 @@
         </table>
       </div>
     </div>
+
+    <div class="panel" style="background:#fffbeb; border-top:1px solid #fde68a; font-size:0.75rem; color:#92400e; line-height:1.4;">
+      <strong id="ui-disc-title">Disclaimer:</strong>
+      <span id="ui-disc-text">Data included in this GIS map is limited and is for general reference purposes only. Users are advised to independently verify all details prior to any further use or reliance.</span>
+    </div>
   </div>
 
   <div id="map"></div>
@@ -151,7 +157,9 @@
         legGps: "GPS Verified (Exact)",
         legHub: "Shivalik Hub (Polygon Verified)",
         legApprox: "Approximate (Village / PIN Centroid)",
-        legOutlier: "Approximate (Outlier Corrected)"
+        legOutlier: "Approximate (Outlier Corrected)",
+        discTitle: "Disclaimer:",
+        discText: "Data included in this GIS map is limited and is for general reference purposes only. Users are advised to independently verify all details prior to any further use or reliance."
       },
       hi: {
         title: "शिवालिक फुटहिल्स जीआईएस",
@@ -175,7 +183,9 @@
         legGps: "जीपीएस सत्यापित (सटीक)",
         legHub: "शिवालिक हब (सत्यापित क्षेत्र)",
         legApprox: "अनुमानित (गांव / पिन कोड केंद्र)",
-        legOutlier: "अनुमानित (त्रुटि सुधारित)"
+        legOutlier: "अनुमानित (त्रुटि सुधारित)",
+        discTitle: "अस्वीकरण:",
+        discText: "इस जीआईएस मानचित्र में शामिल डेटा सीमित है और केवल सामान्य संदर्भ के लिए है। उपयोगकर्ताओं को सलाह दी जाती है कि किसी भी आगे के उपयोग या भरोसे से पहले सभी विवरणों की स्वतंत्र रूप से पुष्टि करें।"
       },
       pa: {
         title: "ਸ਼ਿਵਾਲਿਕ ਫੁੱਟਹਿਲਜ਼ ਜੀ.ਆਈ.ਐਸ.",
@@ -199,12 +209,14 @@
         legGps: "ਜੀ.ਪੀ.ਐਸ. ਪ੍ਰਮਾਣਿਤ (ਸਟੀਕ)",
         legHub: "ਸ਼ਿਵਾਲਿਕ ਹੱਬ (ਪ੍ਰਮਾਣਿਤ ਖੇਤ)",
         legApprox: "ਅੰਦਾਜ਼ਨ (ਪਿੰਡ / ਪਿੰਨ ਕੋਡ ਕੇਂਦਰ)",
-        legOutlier: "ਅੰਦਾਜ਼ਨ (ਗਲਤੀ ਸੁਧਾਰੀ ਗਈ)"
+        legOutlier: "ਅੰਦਾਜ਼ਨ (ਗਲਤੀ ਸੁਧਾਰੀ ਗਈ)",
+        discTitle: "ਬੇਦਾਅਵਾ:",
+        discText: "ਇਸ ਜੀ.ਆਈ.ਐਸ. ਨਕਸ਼ੇ ਵਿੱਚ ਸ਼ਾਮਲ ਡੇਟਾ ਸੀਮਤ ਹੈ ਅਤੇ ਕੇਵਲ ਆਮ ਜਾਣਕਾਰੀ ਲਈ ਹੈ। ਉਪਭੋਗਤਾਵਾਂ ਨੂੰ ਸਲਾਹ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ ਕਿ ਕਿਸੇ ਵੀ ਅਗਲੇਰੀ ਵਰਤੋਂ ਜਾਂ ਭਰੋਸੇ ਤੋਂ ਪਹਿਲਾਂ ਸਾਰੇ ਵੇਰਵਿਆਂ ਦੀ ਸੁਤੰਤਰ ਤੌਰ 'ਤੇ ਪੁਸ਼ਟੀ ਕਰਨ।"
       }
     };
 
     let currentLang = 'en';
-    let areaUnit = 'ha'; // 'ha' or 'ac'
+    let areaUnit = 'ha';
     let allFeatures = [];
     let filteredFeatures = [];
     let radiusMode = false;
@@ -301,6 +313,8 @@
       document.getElementById('th-farmers').innerText = t.thFarmers;
       document.getElementById('th-state').innerText = t.thState;
       document.getElementById('th-state-farmers').innerText = t.thFarmers;
+      document.getElementById('ui-disc-title').innerText = t.discTitle;
+      document.getElementById('ui-disc-text').innerText = t.discText;
       renderLegend();
       updateStats();
     }
@@ -310,29 +324,29 @@
       const s = String(areaStr).toLowerCase();
       const num = parseFloat(s.replace(/[^0-9.]/g, "")) || 0;
       if (s.includes('ac') || agency === 'Shivalik Hub (Live)') {
-        return num * 0.404686; // Convert Acres to Hectares
+        return num * 0.404686;
       }
-      return num; // Default Hectares
+      return num;
     }
 
     function extractState(addr, gg) {
       const txt = `${addr || ''} ${gg || ''}`.toLowerCase();
       const states = [
-        ['Punjab', /\b(punjab|sangrur|bathinda|fazilka|fazilika|muktsar|moga|patiala|ludhiana|ropar|rupnagar|amritsar|jalandhar|gurdaspur|hoshiarpur|fatehgarh sahib|sas nagar|mohali|faridkot|tarn taran|malerkotla|nabha)\b/],
-        ['Himachal Pradesh', /\b(himachal|shimla|solan|sirmour|kangra|mandi|kullu|una|bilaspur|hamirpur hp|chamba|bangana|pachhad|hp)\b/],
-        ['Maharashtra', /\b(maharashtra|solapur|osmanabad|akola|latur|nanded|washim|yavatmal|buldhana|amravati|jalgaon|beed|parbhani|hingoli|aurangabad|nagpur|pune|satara|sangli|kolhapur)\b/],
-        ['Uttarakhand', /\b(uttarakhand|chamoli|dehradun|haridwar|uttarkashi|tehri|pauri|almora|nainital|udham singh nagar|pithoragarh)\b/],
-        ['Uttar Pradesh', /\b(uttar pradesh|hamirpur|rath|mahoba|jhansi|lalitpur|banda|chitrakoot|unnao|lucknow|kanpur|varanasi|agra|meerut|up)\b/],
-        ['Madhya Pradesh', /\b(madhya pradesh|indore|bhopal|ujjain|dewas|dhar|khargone|khandwa|ratlam|mandsaur|neemuch|sehora|vidisha|sagar|jabalpur|mp)\b/],
-        ['Rajasthan', /\b(rajasthan|alwar|jaipur|jodhpur|udaipur|kota|bikaner|ajmer|pali|sojat|nagaur|sikar|jhunjhunu|chittorgarh|bhilwara)\b/],
-        ['Meghalaya', /\b(meghalaya|shillong|jaintia|khasi|garo|ri bhoi|mawmrang|tuberkmai|wapung|nonglatem)\b/],
-        ['Mizoram', /\b(mizoram|aizawl|lunglei|champhai|tuichangral|zawlghak)\b/],
-        ['Tamil Nadu', /\b(tamil nadu|coimbatore|erode|salem|madurai|irumborai|tiruppur|pollachi|dindigul|theni)\b/],
-        ['Karnataka', /\b(karnataka|bengaluru|mysuru|belagavi|kalaburagi|karkal|udupi|mangaluru|dharwad|shimoga)\b/],
-        ['Telangana', /\b(telangana|hyderabad|warangal|nizamabad|karimnagar|khammam|dasaripally)\b/],
-        ['Andhra Pradesh', /\b(andhra pradesh|visakhapatnam|vijayawada|guntur|tirupati|anantapur|kurnool)\b/],
-        ['Jammu & Kashmir', /\b(jammu|kashmir|srinagar|udhampur|kathua|samba|180003|181131|181141)\b/],
-        ['Haryana', /\b(haryana|ambala|panchkula|karnal|kurukshetra|hisar|rohtak|sirsa|yamunanagar)\b/]
+        ['Punjab', /(punjab|sangrur|bathinda|fazilka|fazilika|muktsar|moga|patiala|ludhiana|ropar|rupnagar|amritsar|jalandhar|gurdaspur|hoshiarpur|fatehgarh sahib|sas nagar|mohali|faridkot|tarn taran|malerkotla|nabha)/],
+        ['Himachal Pradesh', /(himachal|shimla|solan|sirmour|kangra|mandi|kullu|una|bilaspur|hamirpur hp|chamba|bangana|pachhad|hp)/],
+        ['Maharashtra', /(maharashtra|solapur|osmanabad|akola|latur|nanded|washim|yavatmal|buldhana|amravati|jalgaon|beed|parbhani|hingoli|aurangabad|nagpur|pune|satara|sangli|kolhapur)/],
+        ['Uttarakhand', /(uttarakhand|chamoli|dehradun|haridwar|uttarkashi|tehri|pauri|almora|nainital|udham singh nagar|pithoragarh)/],
+        ['Uttar Pradesh', /(uttar pradesh|hamirpur|rath|mahoba|jhansi|lalitpur|banda|chitrakoot|unnao|lucknow|kanpur|varanasi|agra|meerut|up)/],
+        ['Madhya Pradesh', /(madhya pradesh|indore|bhopal|ujjain|dewas|dhar|khargone|khandwa|ratlam|mandsaur|neemuch|sehora|vidisha|sagar|jabalpur|mp)/],
+        ['Rajasthan', /(rajasthan|alwar|jaipur|jodhpur|udaipur|kota|bikaner|ajmer|pali|sojat|nagaur|sikar|jhunjhunu|chittorgarh|bhilwara|hanumangarh|pallu|barmer|dhanau|bikaner|sriganganagar)/],
+        ['Meghalaya', /(meghalaya|shillong|jaintia|khasi|garo|ri bhoi|mawmrang|tuberkmai|wapung|nonglatem)/],
+        ['Mizoram', /(mizoram|aizawl|lunglei|champhai|tuichangral|zawlghak)/],
+        ['Tamil Nadu', /(tamil nadu|coimbatore|erode|salem|madurai|irumborai|tiruppur|pollachi|dindigul|theni)/],
+        ['Karnataka', /(karnataka|bengaluru|mysuru|belagavi|kalaburagi|karkal|udupi|mangaluru|dharwad|shimoga)/],
+        ['Telangana', /(telangana|hyderabad|warangal|nizamabad|karimnagar|khammam|dasaripally)/],
+        ['Andhra Pradesh', /(andhra pradesh|visakhapatnam|vijayawada|guntur|tirupati|anantapur|kurnool)/],
+        ['Jammu & Kashmir', /(jammu|kashmir|srinagar|udhampur|kathua|samba|180003|181131|181141)/],
+        ['Haryana', /(haryana|ambala|panchkula|karnal|kurukshetra|hisar|rohtak|sirsa|yamunanagar)/]
       ];
       for (const [name, regex] of states) {
         if (regex.test(txt)) return name;
@@ -368,7 +382,6 @@
 
       document.getElementById('th-area').innerText = `${t.thArea} (${unitLabel})`;
 
-      // Agency table sorted alphabetically by Agency Name
       const agBody = document.querySelector('#agencyTable tbody');
       agBody.innerHTML = '';
       Object.keys(agencyMap).sort((a, b) => a.localeCompare(b)).forEach(ag => {
@@ -377,7 +390,6 @@
         agBody.innerHTML += `<tr><td>${ag}</td><td class="num">${d.count.toLocaleString()}</td><td class="num">${areaVal}</td></tr>`;
       });
 
-      // State table sorted by farmer count descending
       const stBody = document.querySelector('#stateTable tbody');
       stBody.innerHTML = '';
       Object.entries(stateMap).sort((a, b) => b[1] - a[1]).forEach(([st, cnt]) => {
@@ -465,7 +477,6 @@
       updateStats();
     }
 
-    // Load both farmers_master.geojson and live Shivalik Hub API with deduplication
     Promise.all([
       fetch('farmers_master.geojson').then(r => r.json()).catch(() => ({ features: [] })),
       fetch(HUB_API_ENDPOINT).then(r => r.json()).catch(() => [])
@@ -490,11 +501,9 @@
               const parcelId = r['Parcel Identifier'] || "Hub Plot";
               const coordKey = `${normName(fName)}_${avgLat.toFixed(5)}_${avgLon.toFixed(5)}`;
 
-              // Only skip if exact same farmer & exact same coordinates
               if (seenHubCoords.has(coordKey)) return;
               seenHubCoords.add(coordKey);
 
-              // Remove matching older pin from farmers_master.geojson if within ~5 km
               const nName = normName(fName);
               allFeatures = allFeatures.filter(f => {
                 const fn = normName(f.properties.farmer_name);
@@ -526,3 +535,7 @@
       }
 
       applyFilters();
+    });
+  </script>
+</body>
+</html>
