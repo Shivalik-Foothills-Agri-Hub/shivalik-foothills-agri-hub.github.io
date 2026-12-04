@@ -10,7 +10,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { display: flex; height: 100vh; overflow: hidden; background: #f4f6f4; }
-    #sidebar { width: 340px; background: #ffffff; border-right: 1px solid #dce2dc; display: flex; flex-direction: column; z-index: 1000; overflow-y: auto; }
+    #sidebar { width: 350px; background: #ffffff; border-right: 1px solid #dce2dc; display: flex; flex-direction: column; z-index: 1000; overflow-y: auto; }
     .header { background: #1b5e20; color: #fff; padding: 16px; }
     .header h1 { font-size: 1.1rem; margin-bottom: 4px; }
     .header p { font-size: 0.8rem; opacity: 0.85; }
@@ -18,20 +18,28 @@
     .lang-btn { padding: 4px 10px; border: 1px solid rgba(255,255,255,0.4); background: transparent; color: #fff; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
     .lang-btn.active { background: #fff; color: #1b5e20; font-weight: 600; }
     .panel { padding: 14px 16px; border-bottom: 1px solid #eee; }
-    .panel h3 { font-size: 0.85rem; color: #2e7d32; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .panel h3 { font-size: 0.82rem; color: #2e7d32; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center; }
     input[type="text"], select { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.88rem; margin-bottom: 8px; }
     .checkbox-group label { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin-bottom: 6px; cursor: pointer; }
     .btn { width: 100%; padding: 8px 12px; background: #2e7d32; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.88rem; font-weight: 500; }
     .btn:hover { background: #1b5e20; }
     .btn-outline { background: #fff; color: #2e7d32; border: 1px solid #2e7d32; margin-top: 6px; }
     .btn-outline:hover { background: #e8f5e9; }
-    .stats { font-size: 0.85rem; color: #444; background: #f1f8e9; padding: 10px; border-radius: 4px; }
+    .stats { font-size: 0.85rem; color: #1b5e20; background: #f1f8e9; padding: 10px; border-radius: 4px; font-weight: 600; margin-bottom: 10px; }
+    .unit-toggle { display: flex; gap: 4px; }
+    .unit-btn { padding: 2px 8px; font-size: 0.72rem; border: 1px solid #2e7d32; background: #fff; color: #2e7d32; border-radius: 3px; cursor: pointer; font-weight: 600; }
+    .unit-btn.active { background: #2e7d32; color: #fff; }
+    .stat-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 10px; }
+    .stat-table th, .stat-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eee; }
+    .stat-table th { color: #555; font-weight: 600; background: #fafafa; }
+    .stat-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .state-list { max-height: 150px; overflow-y: auto; border: 1px solid #eee; border-radius: 4px; }
     #map { flex: 1; height: 100%; }
     .legend { background: rgba(255,255,255,0.95); padding: 10px 12px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.2); font-size: 0.8rem; line-height: 1.6; color: #333; }
     .legend h4 { margin-bottom: 6px; font-size: 0.82rem; color: #1b5e20; text-transform: uppercase; }
     .legend-item { display: flex; align-items: center; gap: 8px; }
     .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1.5px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,0.4); }
-    @media (max-width: 768px) { body { flex-direction: column; } #sidebar { width: 100%; height: 42vh; } #map { height: 58vh; } }
+    @media (max-width: 768px) { body { flex-direction: column; } #sidebar { width: 100%; height: 45vh; } #map { height: 55vh; } }
   </style>
 </head>
 <body>
@@ -78,7 +86,37 @@
     </div>
 
     <div class="panel">
+      <h3>
+        <span id="ui-stats-lbl">Key Statistics</span>
+        <div class="unit-toggle">
+          <button class="unit-btn active" id="btn-ha" onclick="setUnit('ha')">Ha</button>
+          <button class="unit-btn" id="btn-ac" onclick="setUnit('ac')">Ac</button>
+        </div>
+      </h3>
       <div class="stats" id="statsBox">Loading certified farmer records...</div>
+
+      <table class="stat-table" id="agencyTable">
+        <thead>
+          <tr>
+            <th id="th-agency">Agency (A–Z)</th>
+            <th class="num" id="th-farmers">Farmers</th>
+            <th class="num" id="th-area">Area (Ha)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="state-list">
+        <table class="stat-table" id="stateTable" style="margin-bottom:0;">
+          <thead>
+            <tr>
+              <th id="th-state">State / Region</th>
+              <th class="num" id="th-state-farmers">Farmers</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -102,8 +140,13 @@
         radiusBtn: "Enable Map Click for Radius",
         radiusBtnActive: "Click Anywhere on Map...",
         clearBtn: "Clear Radius",
+        statsLbl: "Key Statistics",
+        thAgency: "Agency (A–Z)",
+        thFarmers: "Farmers",
+        thArea: "Area",
+        thState: "State / Region",
         showing: "Showing",
-        farms: "certified farms",
+        farms: "farms",
         legTitle: "Location Accuracy",
         legGps: "GPS Verified (Exact)",
         legHub: "Shivalik Hub (Polygon Verified)",
@@ -121,8 +164,13 @@
         radiusBtn: "दायरा चुनने के लिए मानचित्र पर क्लिक करें",
         radiusBtnActive: "मानचित्र पर कहीं भी क्लिक करें...",
         clearBtn: "दायरा हटाएं",
-        showing: "दिखाया जा रहा है",
-        farms: "प्रमाणित खेत",
+        statsLbl: "मुख्य आंकड़े",
+        thAgency: "एजेंसी (A–Z)",
+        thFarmers: "किसान",
+        thArea: "क्षेत्रफल",
+        thState: "राज्य / क्षेत्र",
+        showing: "कुल",
+        farms: "खेत",
         legTitle: "स्थान सटीकता",
         legGps: "जीपीएस सत्यापित (सटीक)",
         legHub: "शिवालिक हब (सत्यापित क्षेत्र)",
@@ -140,10 +188,15 @@
         radiusBtn: "ਘੇਰਾ ਚੁਣਨ ਲਈ ਨਕਸ਼ੇ 'ਤੇ ਕਲਿੱਕ ਕਰੋ",
         radiusBtnActive: "ਨਕਸ਼ੇ 'ਤੇ ਕਿਤੇ ਵੀ ਕਲਿੱਕ ਕਰੋ...",
         clearBtn: "ਘੇਰਾ ਹਟਾਓ",
-        showing: "ਦਿਖਾਇਆ ਜਾ ਰਿਹਾ ਹੈ",
-        farms: "ਪ੍ਰਮਾਣਿਤ ਖੇਤ",
+        statsLbl: "ਮੁੱਖ ਅੰਕੜੇ",
+        thAgency: "ਏਜੰਸੀ (A–Z)",
+        thFarmers: "ਕਿਸਾਨ",
+        thArea: "ਰਕਬਾ",
+        thState: "ਰਾਜ / ਖੇਤਰ",
+        showing: "ਕੁੱਲ",
+        farms: "ਖੇਤ",
         legTitle: "ਸਥਾਨ ਦੀ ਸਟੀਕਤਾ",
-        legGps: "ਜੀ.পি.ਐਸ. ਪ੍ਰਮਾਣਿਤ (ਸਟੀਕ)",
+        legGps: "ਜੀ.ਪੀ.ਐਸ. ਪ੍ਰਮਾਣਿਤ (ਸਟੀਕ)",
         legHub: "ਸ਼ਿਵਾਲਿਕ ਹੱਬ (ਪ੍ਰਮਾਣਿਤ ਖੇਤ)",
         legApprox: "ਅੰਦਾਜ਼ਨ (ਪਿੰਡ / ਪਿੰਨ ਕੋਡ ਕੇਂਦਰ)",
         legOutlier: "ਅੰਦਾਜ਼ਨ (ਗਲਤੀ ਸੁਧਾਰੀ ਗਈ)"
@@ -151,12 +204,13 @@
     };
 
     let currentLang = 'en';
+    let areaUnit = 'ha'; // 'ha' or 'ac'
     let allFeatures = [];
+    let filteredFeatures = [];
     let radiusMode = false;
     let radiusCircle = null;
     let radiusCenter = null;
 
-    // Base Maps
     const streetMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors'
@@ -221,6 +275,13 @@
       }
     }
 
+    function setUnit(u) {
+      areaUnit = u;
+      document.getElementById('btn-ha').classList.toggle('active', u === 'ha');
+      document.getElementById('btn-ac').classList.toggle('active', u === 'ac');
+      updateStats();
+    }
+
     function setLang(lang, btn) {
       currentLang = lang;
       document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
@@ -235,13 +296,93 @@
       document.getElementById('ui-rad-default').innerText = t.radDefault;
       document.getElementById('ui-radius-btn').innerText = radiusMode ? t.radiusBtnActive : t.radiusBtn;
       document.getElementById('ui-clear-btn').innerText = t.clearBtn;
+      document.getElementById('ui-stats-lbl').innerText = t.statsLbl;
+      document.getElementById('th-agency').innerText = t.thAgency;
+      document.getElementById('th-farmers').innerText = t.thFarmers;
+      document.getElementById('th-state').innerText = t.thState;
+      document.getElementById('th-state-farmers').innerText = t.thFarmers;
       renderLegend();
-      updateStats(markers.getLayers().length);
+      updateStats();
     }
 
-    function updateStats(count) {
+    function parseAreaHa(areaStr, agency) {
+      if (!areaStr) return 0;
+      const s = String(areaStr).toLowerCase();
+      const num = parseFloat(s.replace(/[^0-9.]/g, "")) || 0;
+      if (s.includes('ac') || agency === 'Shivalik Hub (Live)') {
+        return num * 0.404686; // Convert Acres to Hectares
+      }
+      return num; // Default Hectares
+    }
+
+    function extractState(addr, gg) {
+      const txt = `${addr || ''} ${gg || ''}`.toLowerCase();
+      const states = [
+        ['Punjab', /\b(punjab|sangrur|bathinda|fazilka|fazilika|muktsar|moga|patiala|ludhiana|ropar|rupnagar|amritsar|jalandhar|gurdaspur|hoshiarpur|fatehgarh sahib|sas nagar|mohali|faridkot|tarn taran|malerkotla|nabha)\b/],
+        ['Himachal Pradesh', /\b(himachal|shimla|solan|sirmour|kangra|mandi|kullu|una|bilaspur|hamirpur hp|chamba|bangana|pachhad|hp)\b/],
+        ['Maharashtra', /\b(maharashtra|solapur|osmanabad|akola|latur|nanded|washim|yavatmal|buldhana|amravati|jalgaon|beed|parbhani|hingoli|aurangabad|nagpur|pune|satara|sangli|kolhapur)\b/],
+        ['Uttarakhand', /\b(uttarakhand|chamoli|dehradun|haridwar|uttarkashi|tehri|pauri|almora|nainital|udham singh nagar|pithoragarh)\b/],
+        ['Uttar Pradesh', /\b(uttar pradesh|hamirpur|rath|mahoba|jhansi|lalitpur|banda|chitrakoot|unnao|lucknow|kanpur|varanasi|agra|meerut|up)\b/],
+        ['Madhya Pradesh', /\b(madhya pradesh|indore|bhopal|ujjain|dewas|dhar|khargone|khandwa|ratlam|mandsaur|neemuch|sehora|vidisha|sagar|jabalpur|mp)\b/],
+        ['Rajasthan', /\b(rajasthan|alwar|jaipur|jodhpur|udaipur|kota|bikaner|ajmer|pali|sojat|nagaur|sikar|jhunjhunu|chittorgarh|bhilwara)\b/],
+        ['Meghalaya', /\b(meghalaya|shillong|jaintia|khasi|garo|ri bhoi|mawmrang|tuberkmai|wapung|nonglatem)\b/],
+        ['Mizoram', /\b(mizoram|aizawl|lunglei|champhai|tuichangral|zawlghak)\b/],
+        ['Tamil Nadu', /\b(tamil nadu|coimbatore|erode|salem|madurai|irumborai|tiruppur|pollachi|dindigul|theni)\b/],
+        ['Karnataka', /\b(karnataka|bengaluru|mysuru|belagavi|kalaburagi|karkal|udupi|mangaluru|dharwad|shimoga)\b/],
+        ['Telangana', /\b(telangana|hyderabad|warangal|nizamabad|karimnagar|khammam|dasaripally)\b/],
+        ['Andhra Pradesh', /\b(andhra pradesh|visakhapatnam|vijayawada|guntur|tirupati|anantapur|kurnool)\b/],
+        ['Jammu & Kashmir', /\b(jammu|kashmir|srinagar|udhampur|kathua|samba|180003|181131|181141)\b/],
+        ['Haryana', /\b(haryana|ambala|panchkula|karnal|kurukshetra|hisar|rohtak|sirsa|yamunanagar)\b/]
+      ];
+      for (const [name, regex] of states) {
+        if (regex.test(txt)) return name;
+      }
+      return 'Other / Unspecified';
+    }
+
+    function updateStats() {
       const t = i18n[currentLang];
-      document.getElementById('statsBox').innerText = `${t.showing} ${count.toLocaleString()} ${t.farms}`;
+      const unitLabel = areaUnit === 'ha' ? 'Ha' : 'Ac';
+      const mult = areaUnit === 'ha' ? 1 : 2.47105;
+
+      let totalHa = 0;
+      const agencyMap = {};
+      const stateMap = {};
+
+      for (const f of filteredFeatures) {
+        const p = f.properties;
+        const ha = parseAreaHa(p.area, p.agency);
+        totalHa += ha;
+
+        if (!agencyMap[p.agency]) agencyMap[p.agency] = { count: 0, ha: 0 };
+        agencyMap[p.agency].count++;
+        agencyMap[p.agency].ha += ha;
+
+        const st = extractState(p.address, p.growing_group);
+        stateMap[st] = (stateMap[st] || 0) + 1;
+      }
+
+      const totalAreaDisplay = (totalHa * mult).toLocaleString(undefined, { maximumFractionDigits: 1 });
+      document.getElementById('statsBox').innerText =
+        `${t.showing} ${filteredFeatures.length.toLocaleString()} ${t.farms} • ${totalAreaDisplay} ${unitLabel}`;
+
+      document.getElementById('th-area').innerText = `${t.thArea} (${unitLabel})`;
+
+      // Agency table sorted alphabetically by Agency Name
+      const agBody = document.querySelector('#agencyTable tbody');
+      agBody.innerHTML = '';
+      Object.keys(agencyMap).sort((a, b) => a.localeCompare(b)).forEach(ag => {
+        const d = agencyMap[ag];
+        const areaVal = (d.ha * mult).toLocaleString(undefined, { maximumFractionDigits: 1 });
+        agBody.innerHTML += `<tr><td>${ag}</td><td class="num">${d.count.toLocaleString()}</td><td class="num">${areaVal}</td></tr>`;
+      });
+
+      // State table sorted by farmer count descending
+      const stBody = document.querySelector('#stateTable tbody');
+      stBody.innerHTML = '';
+      Object.entries(stateMap).sort((a, b) => b[1] - a[1]).forEach(([st, cnt]) => {
+        stBody.innerHTML += `<tr><td>${st}</td><td class="num">${cnt.toLocaleString()}</td></tr>`;
+      });
     }
 
     function toggleRadiusMode() {
@@ -281,6 +422,7 @@
 
       markers.clearLayers();
       const toAdd = [];
+      filteredFeatures = [];
 
       for (const f of allFeatures) {
         const p = f.properties;
@@ -292,6 +434,8 @@
         }
 
         if (poly && !turf.booleanPointInPolygon(f, poly)) continue;
+
+        filteredFeatures.push(f);
 
         const [lon, lat] = f.geometry.coordinates;
         const st = getMarkerStyle(p.location_accuracy);
@@ -318,7 +462,7 @@
       }
 
       markers.addLayers(toAdd);
-      updateStats(toAdd.length);
+      updateStats();
     }
 
     // Load both farmers_master.geojson and live Shivalik Hub API with deduplication
@@ -346,11 +490,9 @@
               const parcelId = r['Parcel Identifier'] || "Hub Member";
               const key = `${normName(fName)}_${normName(parcelId)}`;
 
-              // Skip exact duplicate parcel rows in Hub sheet
               if (seenHubParcels.has(key)) return;
               seenHubParcels.add(key);
 
-              // Remove matching older pin from farmers_master.geojson if within ~5 km
               const nName = normName(fName);
               allFeatures = allFeatures.filter(f => {
                 const fn = normName(f.properties.farmer_name);
